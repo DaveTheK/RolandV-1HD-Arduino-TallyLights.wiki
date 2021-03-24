@@ -53,3 +53,4 @@ G--- encoded as B0111 or 7
 --G- encoded as B1101 or 13
 ---G encoded as B1110 or 14
 
+**Note:** Initially I used multicolour neopixel LEDS for the console status lights, but since the Neopixel control code has some precise timing, and the MIDI data is arriving at 31,500 over a software serial link, there were occasional conflicts that would create the incorrect display. That is why this second revision only uses red LEDs and is exactly the same bits as provided to the DTMF controller Arduino.
