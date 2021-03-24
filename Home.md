@@ -21,16 +21,35 @@ I chose to use the software DTMF generator and a hardware DTMF detector, but it 
 ## Theory of Operation
 The Roland V-1HD needs to be set to send MIDI commands to the MIDI output port, the 5-pin classic MIDI connector. I chose to use the classic MIDI connector because the Sparkfun board uses that connector. It may or may not be better to use the MIDI-over-USB, and there is a lot of USB traffic once the Roland app is used to control the switcher as it sends and receives a lot of data using SysEx commands, a way for manufacturers to send their own design of MIDI data.
 
-The MIDI commands from the V-1HD are more complex than I expected. The switcher sends a control change command each time the user presses a camera select button, but determining whether that button changes the color of the camera tally light depends on the state of the t-bar or fader, so that information has to be kept as state information to determine the resulting tally lights. If you own a V-1HD or watch the video of its operation that will be clearer. Basically know that there can be 1 or 2 cameras "live" at any one time (two cameras might be live during a cross-fade for example), represented by their buttons being red, and only one camera can be in standby (green).
+The MIDI commands from the V-1HD are more complicated than I expected. The switcher sends a control change command each time the user presses a camera select button, but doesn't tell you which color that button becomes. Determining whether that button changes the color of the camera tally light depends on the state of the t-bar or fader, so that information has to be kept as state information to determine the resulting tally lights. If you own a V-1HD or watch the video of its operation that will be clearer. Basically know that there can be 1 or 2 cameras "live" at any one time (two cameras might be live during a cross-fade for example), represented by their buttons being red, and only one camera can be in standby (green).
 
 The button press and fader position data is sent over MIDI and picked up by the Sparkfun MIDI Shield and conveyed to the Arduino Uno over pins 8, 9 configured as a software serial link. Note that the MIDI Shield ships with serial data on Arduino Pins 0 and 1 and you have to cut 2 jumpers to change that to pins 8,9. We do this so we can use the serial port on pins 0,1 for debugging while the Software Serial library takes care of the MIDI data. MIDI is sent at 31,500 baud and I was initially worried that would be too fast for the Software Serial but it seems to have little trouble keeping up the the serial data rate. Just avoid calling "delay()" in your loop...
 
 There is a fair amount of logic in the MIDI section to determine how a button-pressed event, and fader-moved events will affect the tally lights, and the logic is there basically to reconstruct the same light pattern as seen on the 8 console buttons. The main output of the controller Arduino is jut 4 bits - which one or two cameras should have their red tally light on. Lots of code for that simple result! These 4 bits are used to drive 4 data output pins, which drive the 4 leds on the controller display, and also are tied to 4 inputs of the second controller Arduino that monitors the data lines and determines when to send a new Tally Light command to the Camera Control Unit (CCU) using DTMF tones. The lines are called D0,D1,D2,D3 in the code.
 
-In this second revision of this system, I added 3 additional output pins to signal which camera is on standby, and sending a tone to the CCU as to which tally light to set to green. There are several times when there is no standby camera, such as during a transition when two cameras can be live, or if the user selects both live and standby for a camera (a user does this if a special effect is only available on one bus, so has to switch video busses without changing cameras). These lines are called G0 and G1 in the code. There is also a status line GS which signals whether there is a visible green button at all currently. 
+In this second revision of this system, I added 3 additional output pins from the MIDI Arduino to the DTMF Arduino to signal which camera is on standby, and sending a tone to the CCU as to which tally light to set to green. There are several times when there is no standby camera, such as during a transition when two cameras can be live, or if the user selects both live and standby for a camera (a user does this if a special effect is only available on one bus, so has to switch video busses without changing cameras). These lines are called G0 and G1 in the code. There is also a status line GS which signals whether there is a visible green button at all currently. 
 
 If it seems strange to have built the control codes this way it is because there are only 16 DTMF tones, but 28 possible configurations of red and green lights on the Roland V-1HD.
 
 If we code each possible set of colors, there are 4 (4!1) ways to select one red button, and 6 ways to select 2 buttons (4!2). We reserve 0 for all off, and 15 for all on, special cases used during startup even though these are not possible combinations from the V-1HD. That leaves 4 codes left to be used to signal to the CCU which (if any) tally lights can be set to green.
 
+To make it simple to debug, the encoding just creates a bit-mapping of each tally light in 4 bits, so the LED display on the console is a direct reflection of the DTMF code being sent:
+R--- Camera 1 encoded as B1000 or 8
+-R-- Camera 2 encoded as B0100 or 4
+--R- Camera 3 encoded as B0010 or 2
+---R Camera 4 encoded as B0001 or 1 
+
+for the case where two cameras are live at the same time;
+RR-- encoded as B1100 or 12
+R-R- encoded as B1010 or 10
+R--R encoded as B1001 or 9
+-RR- encoded as B0110 or 6
+-R-R encoded as B0101 or 5
+--RR encoded as B0011 or 3
+
+We reserved 0 and 15, so that that leaves 4 codes to set the green standby tally. These numbers have 3 bits high.
+G--- encoded as B0111 or 7
+-G-- encoded as B1011 or 11
+--G- encoded as B1101 or 13
+---G encoded as B1110 or 14
 
