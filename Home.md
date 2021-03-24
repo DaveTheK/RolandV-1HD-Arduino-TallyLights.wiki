@@ -34,23 +34,23 @@ If it seems strange to have built the control codes this way it is because there
 If we code each possible set of colors, there are 4 (4!1) ways to select one red button, and 6 ways to select 2 buttons (4!2). We reserve 0 for all off, and 15 for all on, special cases used during startup even though these are not possible combinations from the V-1HD. That leaves 4 codes left to be used to signal to the CCU which (if any) tally lights can be set to green.
 
 To make it simple to debug, the encoding just creates a bit-mapping of each tally light in 4 bits, so the LED display on the console is a direct reflection of the DTMF code being sent:
-R--- Camera 1 encoded as B1000 or 8
--R-- Camera 2 encoded as B0100 or 4
---R- Camera 3 encoded as B0010 or 2
----R Camera 4 encoded as B0001 or 1 
+* R--- Camera 1 encoded as B1000 or 8
+* -R-- Camera 2 encoded as B0100 or 4
+* --R- Camera 3 encoded as B0010 or 2
+* ---R Camera 4 encoded as B0001 or 1 
 
 for the case where two cameras are live at the same time;
-RR-- encoded as B1100 or 12
-R-R- encoded as B1010 or 10
-R--R encoded as B1001 or 9
--RR- encoded as B0110 or 6
--R-R encoded as B0101 or 5
---RR encoded as B0011 or 3
+* RR-- encoded as B1100 or 12
+* R-R- encoded as B1010 or 10
+* R--R encoded as B1001 or 9
+* -RR- encoded as B0110 or 6
+* -R-R encoded as B0101 or 5
+* --RR encoded as B0011 or 3
 
 We reserved 0 and 15, so that that leaves 4 codes to set the green standby tally. These numbers have 3 bits high.
-G--- encoded as B0111 or 7
--G-- encoded as B1011 or 11
---G- encoded as B1101 or 13
----G encoded as B1110 or 14
+* G--- encoded as B0111 or 7
+* -G-- encoded as B1011 or 11
+* --G- encoded as B1101 or 13
+* ---G encoded as B1110 or 14
 
 **Note:** Initially I used multicolour neopixel LEDS for the console status lights, but since the Neopixel control code has some precise timing, and the MIDI data is arriving at 31,500 over a software serial link, there were occasional conflicts that would create the incorrect display. That is why this second revision only uses red LEDs and is exactly the same bits as provided to the DTMF controller Arduino.
